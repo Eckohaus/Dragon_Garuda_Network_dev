@@ -1,0 +1,49 @@
+name: Dragon Garuda Pitchbook Mirror
+
+on:
+  push:
+    branches: [ main ] # Adjust to 'master' if your personal repo uses master
+  workflow_dispatch:
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  mirror-and-localize:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Personal Source (Dev)
+        uses: actions/checkout@v4
+        with:
+          repository: Eckohaus/Dragon_Garuda_Network_dev
+          path: source-repo
+          token: ${{ secrets.ORG_MIRROR_TOKEN }}
+          fetch-depth: 1
+
+      - name: Checkout Org Destination (Pitchbook)
+        uses: actions/checkout@v4
+        with:
+          repository: Eckohaus-Indonesia/Dragon_Garuda_Network
+          path: dest-repo
+          token: ${{ secrets.ORG_MIRROR_TOKEN }}
+          fetch-depth: 1
+
+      - name: Mirror Repository and Update Attribution Links
+        run: |
+          # 1. Sync all files, maintaining exact parity
+          rsync -av --delete --exclude='.git' --exclude='.github' source-repo/ dest-repo/
+          
+          # 2. Link Localization: Rewrite developer attribution links
+          # Searches Markdown, HTML, and JSON files to rewrite the root domain to the /id/ directory
+          find dest-repo -type f \( -name "*.md" -o -name "*.html" -o -name "*.json" \) -exec sed -i 's|ded-beat-boutique.com/|ded-beat-boutique.com/id/|g' {} +
+
+      - name: Commit and Push to Org
+        run: |
+          cd dest-repo
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add .
+          git commit -m "docs(pitchbook): sync latest dev iteration and localize developer links" || echo "No changes to sync"
+          
+          # Push to the org repository
+          git push origin main
